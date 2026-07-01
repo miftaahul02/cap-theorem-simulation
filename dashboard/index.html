@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CAP Theorem Dashboard</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --card-bg: #1a2129;
+    --border: #2a333d;
+    --text: #e6edf3;
+    --muted: #8b97a3;
+    --cp: #4f8cff;
+    --ap: #34c98f;
+    --danger: #ff5c5c;
+    --warn: #f5a623;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 36px;
+    font-size: 17px;
+  }
+  h1 { font-size: 32px; margin: 0 0 8px; }
+  .subtitle { color: var(--muted); margin: 0 0 30px; font-size: 17px; }
+
+  .panel {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 26px;
+    margin-bottom: 24px;
+  }
+  .panel h2 {
+    font-size: 16px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 0 0 18px;
+  }
+
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  input, select, button {
+    background: #0f1419;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 16px;
+    border-radius: 9px;
+    font-size: 16px;
+  }
+  input { min-width: 160px; }
+  button {
+    cursor: pointer;
+    background: #232c36;
+    transition: background 0.15s, transform 0.1s;
+  }
+  button:hover { background: #2e3947; }
+  button:active { transform: scale(0.97); }
+  button.primary { background: var(--cp); border-color: var(--cp); color: #fff; }
+  button.primary:hover { background: #3d78e6; }
+  button.success { background: var(--ap); border-color: var(--ap); color: #08251a; font-weight: 600; }
+  button.danger { background: var(--danger); border-color: var(--danger); color: #2a0000; font-weight: 600; }
+  button.warn { background: var(--warn); border-color: var(--warn); color: #2a1c00; font-weight: 600; }
+
+  .nodes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 20px;
+  }
+  .node-card {
+    background: var(--card-bg);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    transition: border-color 0.2s;
+  }
+  .node-card.isolated { border-color: var(--danger); }
+  .node-card.unreachable { border-color: var(--warn); opacity: 0.7; }
+
+  .node-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .node-id { font-size: 22px; font-weight: 700; }
+  .badge {
+    font-size: 14px;
+    font-weight: 700;
+    padding: 5px 13px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .badge.cp { background: rgba(79,140,255,0.18); color: var(--cp); }
+  .badge.ap { background: rgba(52,201,143,0.18); color: var(--ap); }
+
+  .meta { font-size: 15px; color: var(--muted); margin-bottom: 14px; line-height: 1.9; }
+  .meta b { color: var(--text); }
+  .isolated-tag {
+    display: inline-block;
+    background: rgba(255,92,92,0.18);
+    color: var(--danger);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 6px;
+    margin-left: 8px;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 8px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; }
+  .empty-row { color: var(--muted); font-style: italic; padding: 10px 0; font-size: 15px; }
+
+  .node-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .node-actions button { font-size: 14px; padding: 9px 14px; flex: 1; }
+
+  .legend { font-size: 15px; color: var(--muted); margin-top: 8px; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dot.cp { background: var(--cp); }
+  .dot.ap { background: var(--ap); }
+  .dot.iso { background: var(--danger); }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    padding: 13px 20px;
+    border-radius: 10px;
+    font-size: 15px;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.25s;
+    max-width: 400px;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<h1>🧭 CAP Theorem Dashboard</h1>
+<p class="subtitle">Monitoring real-time 3 node distributed key-value store — amati trade-off Consistency vs Availability saat partisi terjadi.</p>
+
+<div class="panel">
+  <h2>Kontrol Cluster</h2>
+  <div class="row" style="margin-bottom:14px;">
+    <span style="font-size:15px;color:var(--muted);min-width:110px;">Mode semua node:</span>
+    <button class="primary" onclick="setModeAll('CP')">Set semua → CP</button>
+    <button class="success" onclick="setModeAll('AP')">Set semua → AP</button>
+  </div>
+  <div class="row" style="margin-bottom:14px;">
+    <span style="font-size:15px;color:var(--muted);min-width:110px;">Partisi:</span>
+    <select id="isolateSelect">
+      <option value="node1">Isolasi node1</option>
+      <option value="node2">Isolasi node2</option>
+      <option value="node3" selected>Isolasi node3</option>
+    </select>
+    <button class="danger" onclick="isolateSelected()">✂️ Putuskan dari 2 node lain</button>
+    <button class="warn" onclick="healAll()">🩹 Heal semua partisi</button>
+  </div>
+  <div class="row">
+    <span style="font-size:15px;color:var(--muted);min-width:110px;">Tulis data:</span>
+    <select id="targetNode">
+      <option value="node1">ke node1</option>
+      <option value="node2">ke node2</option>
+      <option value="node3">ke node3</option>
+    </select>
+    <input id="keyInput" placeholder="key (mis: foo)" value="foo" />
+    <input id="valueInput" placeholder="value (mis: bar)" />
+    <button class="primary" onclick="putData()">PUT →</button>
+  </div>
+  <div class="legend" style="margin-top:14px;">
+    <span class="dot cp"></span>CP (konsisten, bisa 503 saat partisi)
+    &nbsp;&nbsp;<span class="dot ap"></span>AP (selalu tersedia, bisa divergen)
+    &nbsp;&nbsp;<span class="dot iso"></span>node terisolasi
+    &nbsp;&nbsp;· auto-refresh tiap 2 detik
+  </div>
+</div>
+
+<div class="nodes" id="nodesContainer"></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const NODES = [
+  { id: 'node1', url: 'http://localhost:3001' },
+  { id: 'node2', url: 'http://localhost:3002' },
+  { id: 'node3', url: 'http://localhost:3003' },
+];
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+async function safeFetch(url, opts) {
+  try {
+    const res = await fetch(url, opts);
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  } catch (e) {
+    return { ok: false, status: 0, data: { error: 'tidak dapat dihubungi' } };
+  }
+}
+
+async function fetchNodeState(node) {
+  const [statusRes, dataRes] = await Promise.all([
+    safeFetch(`${node.url}/status`),
+    safeFetch(`${node.url}/data`),
+  ]);
+  return { node, statusRes, dataRes };
+}
+
+function renderNode({ node, statusRes, dataRes }) {
+  const card = document.getElementById('card-' + node.id);
+  const reachable = statusRes.ok;
+  const status = statusRes.data || {};
+  const dump = dataRes.ok ? dataRes.data : {};
+  const isolated = (status.blockedPeers || []).length > 0;
+
+  card.classList.toggle('unreachable', !reachable);
+  card.classList.toggle('isolated', isolated && reachable);
+
+  const modeClass = (status.mode || 'CP').toLowerCase() === 'ap' ? 'ap' : 'cp';
+  const rows = Object.entries(dump || {})
+    .map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(JSON.stringify(v.value))}</td><td>${new Date(v.ts).toLocaleTimeString()}</td></tr>`)
+    .join('');
+
+  card.innerHTML = `
+    <div class="node-head">
+      <span class="node-id">${node.id}${isolated ? '<span class="isolated-tag">TERISOLASI</span>' : ''}</span>
+      <span class="badge ${modeClass}">${reachable ? (status.mode || '?') : 'OFFLINE'}</span>
+    </div>
+    <div class="meta">
+      <div><b>Quorum:</b> ${reachable ? `${status.quorumSize} / ${status.totalNodes}` : '-'}</div>
+      <div><b>Blokir peer:</b> ${reachable ? ((status.blockedPeers || []).join(', ') || '— tidak ada —') : '-'}</div>
+      <div><b>Jumlah key:</b> ${reachable ? status.keysStored : '-'}</div>
+    </div>
+    <table>
+      <thead><tr><th>Key</th><th>Value</th><th>Waktu tulis</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="3" class="empty-row">belum ada data</td></tr>'}</tbody>
+    </table>
+    <div class="node-actions">
+      <button onclick="setMode('${node.id}','CP')">→ CP</button>
+      <button onclick="setMode('${node.id}','AP')">→ AP</button>
+      <button onclick="healOne('${node.id}')">Heal node ini</button>
+    </div>
+  `;
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+function nodeByName(id) { return NODES.find((n) => n.id === id); }
+function otherNodes(id) { return NODES.filter((n) => n.id !== id); }
+
+async function refreshAll() {
+  const results = await Promise.all(NODES.map(fetchNodeState));
+  results.forEach(renderNode);
+}
+
+async function setMode(nodeId, mode) {
+  const node = nodeByName(nodeId);
+  await safeFetch(`${node.url}/mode`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }),
+  });
+  showToast(`${nodeId} → mode ${mode}`);
+  refreshAll();
+}
+
+async function setModeAll(mode) {
+  await Promise.all(NODES.map((n) => safeFetch(`${n.url}/mode`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }),
+  })));
+  showToast(`Semua node → mode ${mode}`);
+  refreshAll();
+}
+
+async function isolateSelected() {
+  const isolatedId = document.getElementById('isolateSelect').value;
+  const others = otherNodes(isolatedId);
+
+  await Promise.all(others.map((n) => safeFetch(`${n.url}/partition`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ block: [isolatedId] }),
+  })));
+
+  const isolatedNode = nodeByName(isolatedId);
+  await safeFetch(`${isolatedNode.url}/partition`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ block: others.map((n) => n.id) }),
+  });
+
+  showToast(`${isolatedId} sekarang terisolasi dari ${others.map((n) => n.id).join(', ')}`);
+  refreshAll();
+}
+
+async function healAll() {
+  await Promise.all(NODES.map((n) => safeFetch(`${n.url}/heal`, { method: 'POST', headers: { 'Content-Type': 'application/json' } })));
+  showToast('Semua partisi disembuhkan, menunggu gossip menyinkronkan data...');
+  refreshAll();
+}
+
+async function healOne(nodeId) {
+  const node = nodeByName(nodeId);
+  await safeFetch(`${node.url}/heal`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+  showToast(`${nodeId} disembuhkan dari sisi sendiri`);
+  refreshAll();
+}
+
+async function putData() {
+  const nodeId = document.getElementById('targetNode').value;
+  const key = document.getElementById('keyInput').value.trim();
+  const value = document.getElementById('valueInput').value;
+  if (!key) return showToast('Key tidak boleh kosong');
+  const node = nodeByName(nodeId);
+  const res = await safeFetch(`${node.url}/data/${encodeURIComponent(key)}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value }),
+  });
+  if (res.ok) {
+    showToast(`✅ Tulis berhasil di ${nodeId}`);
+  } else {
+    showToast(`❌ Tulis GAGAL di ${nodeId} (HTTP ${res.status}) — ${res.data.reason || res.data.error || 'lihat console'}`);
+  }
+  refreshAll();
+}
+
+// init kartu
+const container = document.getElementById('nodesContainer');
+NODES.forEach((n) => {
+  const div = document.createElement('div');
+  div.className = 'node-card';
+  div.id = 'card-' + n.id;
+  div.innerHTML = `<div class="node-head"><span class="node-id">${n.id}</span></div><div class="meta">memuat...</div>`;
+  container.appendChild(div);
+});
+
+refreshAll();
+setInterval(refreshAll, 2000);
+</script>
+
+</body>
+</html>
